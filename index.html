@@ -265,7 +265,7 @@ if(window.__inapp){(function(){var b=document.getElementById('inapp');b.hidden=f
       <div class="dow"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
       <div class="grid" id="grid" data-m="scrim"></div>
       <div class="legend"><span><i class="dr" style="--r:70"><b>70</b></i>새 곡 발견율: 그날 들은 곡 중 처음 들은 곡의 비율(%)</span><span><i class="dr warm" style="--r:70"><b>70</b></i>기록 첫 2주: 비교할 과거가 적어 높게 나와요</span></div>
-      <p class="sample" id="sampleCap">커버는 곡 ID가 있으면 스포티파이에서, 없으면 곡 이름과 가수로 애플 음악 검색에서 찾아와요(곡 이름과 가수만 전달돼요). 못 찾은 곡은 색 그림으로 나와요. 애플 검색은 1분에 20곡 정도라 처음엔 천천히 채워져요.</p>    </section>
+      <p class="sample" id="sampleCap">커버는 곡 ID가 있으면 스포티파이에서, 없으면 곡 이름과 가수로 디저(Deezer)와 애플 음악 검색에서 찾아와요(곡 이름과 가수만 전달돼요). 못 찾은 곡은 색 그림으로 나와요.</p>    </section>
     <aside id="panel"></aside>
   </main>
   <details class="how">
@@ -307,46 +307,54 @@ const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),1
 const genCache=new Map();
 function genCover(key){
   if(genCache.has(key))return genCache.get(key);
-  const h=hash(key),[a,b]=PAL[h%PAL.length],k=(h>>8)%4,r=40+(h>>12)%50,x=(h>>4)%300,y=(h>>16)%300;
+  const h=hash(key),[a,b]=PAL[h%PAL.length],k=(h>>>8)%4,r=40+(h>>>12)%50,x=(h>>>4)%300,y=(h>>>16)%300;
   const shape=[`<circle cx="${x}" cy="${y}" r="${r*2}" fill="${b}" opacity=".85"/>`,`<rect x="${x/2}" y="0" width="${r}" height="300" fill="${b}" opacity=".7"/><rect x="0" y="${y/2}" width="300" height="${r/2}" fill="#000" opacity=".25"/>`,`<path d="M0 300 L${x} ${y/3} L300 300Z" fill="${b}" opacity=".8"/>`,`<circle cx="150" cy="150" r="${r+60}" fill="none" stroke="${b}" stroke-width="${r/2}"/><circle cx="150" cy="150" r="14" fill="#000" opacity=".5"/>`][k];
   const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="${a}"/>${shape}</svg>`);
   genCache.set(key,src);return src;
 }
 function info(p){const k=tkey(p.n,p.a),L=libIdx.get(k);return {al:p.al||L?.al||albs[k]||'',u:p.u||L?.u||''}}
-function ckey(p){return info(p).u||'n:'+tkey(p.n,p.a)}
+function ckey(p){return info(p).u||'m:'+tkey(p.n,p.a)}
 // real covers: looked up by track ID through Spotify's public oEmbed (no login), cached in this browser.
 // works on a normal website; inside claude.ai the page can't reach other sites, so placeholders stay.
 const CK='lc-covers',AK='lc-albums';let covers={},albs={};try{covers=JSON.parse(localStorage.getItem(CK)||'{}');albs=JSON.parse(localStorage.getItem(AK)||'{}')}catch(e){}
 let coverOff=false,cq=[],cqSet=new Set(),cbusy=0,saveT=0;
 function coverOf(p){const i=info(p);if(i.u){const c=covers[i.u]||coverMap[i.u];if(c)return c;wantCover(i.u)}
-  else{const q='n:'+tkey(p.n,p.a);if(covers[q])return covers[q];wantName(q,p.n,p.a)}
+  else{const q='m:'+tkey(p.n,p.a);if(covers[q])return covers[q];wantName(q,p.n,p.a)}
   return genCover((i.al||p.n)+'\u0000'+p.a)}
 function saveCovers(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(CK,JSON.stringify(covers));localStorage.setItem(AK,JSON.stringify(albs))}catch(e){}},800)}
 function showCover(k,t){for(const im of document.querySelectorAll(`img[data-u="${CSS.escape(k)}"]`))im.src=t}
-// (the KR store answers every search with nothing, so always ask the US store)
-// songs without a Spotify ID: look the cover and album up by name in Apple's public iTunes Search (no key).
-// JSONP, one request at a time (Apple allows about 20 a minute), newest request first so what is on screen comes first.
-let nq=[],nqSet=new Set(),nbusy=false,nfail=0,nOff=false,nSeq=0;
-function wantName(q,n,a){if(isSample||nOff||covers[q]===0||nqSet.has(q))return;nqSet.add(q);nq.push([q,n,a]);npump()}
-const simp=t=>String(t).toLowerCase().normalize('NFKC').replace(/\(.*?\)|\[.*?\]| - .*$|feat\..*$/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
+// songs without a Spotify ID: look the cover and album up by song + artist name, no key needed.
+// First Deezer's public search (generous limits), then Apple's iTunes Search (about 20 a minute; its KR store
+// answers every search with nothing, so the US store is used). Both through JSONP, newest request first,
+// so what is on screen comes first. A song is used only when both its title and artist match.
+const SRC=[
+  {name:'dz',gap:250,url:(t,cb)=>`https://api.deezer.com/search?q=${encodeURIComponent(t)}&limit=10&output=jsonp&callback=${cb}`,
+   list:j=>((j&&j.data)||[]).map(r=>({n:r.title,a:r.artist&&r.artist.name,al:r.album&&r.album.title,img:r.album&&(r.album.cover_big||r.album.cover_medium)}))},
+  {name:'it',gap:3100,url:(t,cb)=>`https://itunes.apple.com/search?term=${encodeURIComponent(t)}&entity=song&limit=10&country=US&callback=${cb}`,
+   list:j=>((j&&j.results)||[]).map(r=>({n:r.trackName,a:r.artistName,al:r.collectionName,img:(r.artworkUrl100||'').replace(/\/\d+x\d+bb\./,'/300x300bb.')}))}
+];
+const NQ=SRC.map(()=>({q:[],busy:false,fail:0,off:false})),nqSet=new Set();let nSeq=0;
+function wantName(q,n,a){if(isSample||covers[q]===0||nqSet.has(q))return;nqSet.add(q);toSrc(0,[q,n,a])}
+function toSrc(i,job){while(i<SRC.length&&NQ[i].off)i++;if(i>=SRC.length){if(job[3]){covers[job[0]]=0;saveCovers()}nqSet.delete(job[0]);return}NQ[i].q.push(job);npump(i)}
+const simp=t=>String(t||'').toLowerCase().normalize('NFKC').replace(/\(.*?\)|\[.*?\]| - .*$|feat\..*$/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
 function pickHit(res,n,a){
-  const N=simp(n),A=simp(a),am=r=>{const x=simp(r.artistName||'');return x&&A&&(x.includes(A)||A.includes(x))};
-  return res.find(r=>am(r)&&simp(r.trackName||'')===N)||res.find(r=>am(r)&&(simp(r.trackName||'').includes(N)||N.includes(simp(r.trackName||''))))||null;
+  const N=simp(n),A=simp(a),am=r=>{const x=simp(r.a);return x&&A&&(x.includes(A)||A.includes(x))},tn=r=>simp(r.n);
+  return res.find(r=>am(r)&&tn(r)===N)||res.find(r=>am(r)&&tn(r)&&N&&(tn(r).includes(N)||N.includes(tn(r))))||null;
 }
-function npump(){
-  if(nbusy||nOff||!nq.length)return;
-  const [q,n,a]=nq.pop();nbusy=true;
-  const cb='__itc'+(++nSeq),s=document.createElement('script');let done=false;
-  const end=(ok,wait)=>{if(done)return;done=true;clearTimeout(to);delete window[cb];s.remove();nqSet.delete(q);
-    if(ok)nfail=0;else if(++nfail>=3){nOff=true;nq=[]}
-    setTimeout(()=>{nbusy=false;npump()},wait)};
-  window[cb]=j=>{const h=pickHit((j&&j.results)||[],n,a);
-    if(h&&/^https:\/\//.test(h.artworkUrl100||'')){const t=h.artworkUrl100.replace(/\/\d+x\d+bb\./,'/300x300bb.');covers[q]=t;if(h.collectionName)albs[tkey(n,a)]=String(h.collectionName).replace(/ - (Single|EP)$/,'');showCover(q,t)}else covers[q]=0;
-    saveCovers();end(true,3100)};
-  const to=setTimeout(()=>{nq.push([q,n,a]);end(false,20000)},10000);
-  s.onerror=()=>{nq.push([q,n,a]);end(false,20000)};
-  s.src=`https://itunes.apple.com/search?term=${encodeURIComponent(n+' '+a)}&entity=song&limit=10&country=US&callback=${cb}`;
-  document.head.appendChild(s);
+function npump(i){
+  const S=SRC[i],Q=NQ[i];if(Q.busy||Q.off||!Q.q.length)return;
+  const job=Q.q.pop(),[q,n,a]=job;Q.busy=true;
+  const cb='__nl'+(++nSeq),sc=document.createElement('script');let done=false;
+  const end=(ok,wait)=>{if(done)return;done=true;clearTimeout(to);delete window[cb];sc.remove();
+    if(ok)Q.fail=0;else if(++Q.fail>=3){Q.off=true;const rest=Q.q;Q.q=[];rest.forEach(x=>toSrc(i+1,x))}
+    setTimeout(()=>{Q.busy=false;npump(i)},wait)};
+  window[cb]=j=>{let h=null;try{h=pickHit(S.list(j),n,a)}catch(e){}
+    if(h&&/^https:\/\//.test(h.img||'')){covers[q]=h.img;if(h.al)albs[tkey(n,a)]=String(h.al).replace(/ - (Single|EP)$/,'');nqSet.delete(q);showCover(q,h.img);saveCovers()}
+    else{job[3]=true;toSrc(i+1,job)}
+    end(true,S.gap)};
+  const to=setTimeout(()=>{Q.q.push(job);end(false,20000)},10000);
+  sc.onerror=()=>{Q.q.push(job);end(false,20000)};
+  sc.src=S.url(n+' '+a,cb);document.head.appendChild(sc);
 }
 function wantCover(u){if(coverOff||covers[u]===0||cqSet.has(u)||!/^spotify:(track|episode):\w+$/.test(u))return;cqSet.add(u);cq.push(u);pump()}
 function pump(){
