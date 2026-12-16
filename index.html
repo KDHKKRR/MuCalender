@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>내 청취 달력</title>
+<title>Listening Calendar</title>
 <meta name="claude:search" content="스포티파이 스트리밍 기록 파일을 올리면 날마다 가장 많이 들은 곡의 앨범 커버로 달력 칸을 채우고, 칸 오른쪽 위에 그날 처음 들은 곡의 비율을 보여 주는 페이지입니다. 곡을 누르면 재생 빈도와 저장된 플레이리스트가 나옵니다. 날짜를 누르면 그날 들은 곡을 시간순으로 보고, 곡이나 가수를 검색하면 들은 날이 달력에 표시됩니다. 검은 바탕에 초록 포인트의 정사각형 커버 그리드로 된 음악 청취 일기, 리스닝 캘린더입니다.">
 <script>
 /* Opened from a link inside KakaoTalk, Instagram, LINE etc.: move to the phone's own browser,
@@ -233,7 +233,7 @@ if(window.__inapp){(function(){var b=document.getElementById('inapp');b.hidden=f
 </script>
 <header><div class="wrap">
   <div class="top">
-    <div><h1>내 청취 달력</h1><p>그날 가장 많이 들은 곡의 커버로 하루를 채워요. 날짜를 누르면 들은 순서대로 나와요.</p><div id="status" aria-live="polite"></div></div>
+    <div><h1>Listening Calendar</h1><p>그날 가장 많이 들은 곡의 커버로 하루를 채워요. 날짜를 누르면 들은 순서대로 나와요.</p><div id="status" aria-live="polite"></div></div>
     <div class="acts">
       <button class="btn main" id="pick">기록 파일 올리기</button>
       <button class="btn" id="clear">기록 지우기</button>
@@ -280,7 +280,7 @@ if(window.__inapp){(function(){var b=document.getElementById('inapp');b.hidden=f
   </details>
 </div>
 <div id="pop" hidden role="dialog" aria-label="곡 정보"></div>
-<div id="exp" hidden role="dialog" aria-label="이미지 저장"><div class="box"><img id="expImg" alt="이번 달 청취 달력 이미지"><div class="row"><div class="seg" id="expLang" role="group" aria-label="연월 표기"><button type="button" data-l="ko">한글</button><button type="button" data-l="en">English</button></div><a class="btn main" id="expDl" download>PNG로 저장</a><button class="btn" id="expX">닫기</button><span>저장이 안 되면 이미지를 오른쪽 클릭(휴대폰은 길게 눌러) 저장하세요.</span></div></div></div>
+<div id="exp" hidden role="dialog" aria-label="이미지 저장"><div class="box"><img id="expImg" alt="이번 달 Listening Calendar 이미지"><div class="row"><div class="seg" id="expLang" role="group" aria-label="연월 표기"><button type="button" data-l="ko">한글</button><button type="button" data-l="en">English</button></div><a class="btn main" id="expDl" download>PNG로 저장</a><button class="btn" id="expX">닫기</button><span>저장이 안 되면 이미지를 오른쪽 클릭(휴대폰은 길게 눌러) 저장하세요.</span></div></div></div>
 <div id="drop">여기에 놓으면 불러와요</div>
 <script>
 {
@@ -321,7 +321,7 @@ let coverOff=false,cq=[],cqSet=new Set(),cbusy=0,saveT=0;
 function coverOf(p){const i=info(p);if(i.u){const c=covers[i.u]||coverMap[i.u];if(c)return c;wantCover(i.u)}
   else{const q='m:'+tkey(p.n,p.a);if(covers[q])return covers[q];wantName(q,p.n,p.a)}
   return genCover((i.al||p.n)+'\u0000'+p.a)}
-function saveCovers(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(CK,JSON.stringify(covers));localStorage.setItem(AK,JSON.stringify(albs))}catch(e){}},800)}
+function saveCovers(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(CK,JSON.stringify(covers));localStorage.setItem(AK,JSON.stringify(albs));localStorage.setItem(LK,JSON.stringify(lens))}catch(e){}},800)}
 function showCover(k,t){for(const im of document.querySelectorAll(`img[data-u="${CSS.escape(k)}"]`))im.src=t}
 // songs without a Spotify ID: look the cover and album up by song + artist name, no key needed.
 // First Deezer's public search (generous limits), then Apple's iTunes Search (about 20 a minute; its KR store
@@ -329,13 +329,14 @@ function showCover(k,t){for(const im of document.querySelectorAll(`img[data-u="$
 // so what is on screen comes first. A song is used only when both its title and artist match.
 const SRC=[
   {name:'dz',gap:250,url:(t,cb)=>`https://api.deezer.com/search?q=${encodeURIComponent(t)}&limit=10&output=jsonp&callback=${cb}`,
-   list:j=>((j&&j.data)||[]).map(r=>({n:r.title,a:r.artist&&r.artist.name,al:r.album&&r.album.title,img:r.album&&(r.album.cover_big||r.album.cover_medium)}))},
+   list:j=>((j&&j.data)||[]).map(r=>({n:r.title,a:r.artist&&r.artist.name,al:r.album&&r.album.title,img:r.album&&(r.album.cover_big||r.album.cover_medium),dur:r.duration}))},
   {name:'it',gap:3100,url:(t,cb)=>`https://itunes.apple.com/search?term=${encodeURIComponent(t)}&entity=song&limit=10&country=US&callback=${cb}`,
-   list:j=>((j&&j.results)||[]).map(r=>({n:r.trackName,a:r.artistName,al:r.collectionName,img:(r.artworkUrl100||'').replace(/\/\d+x\d+bb\./,'/300x300bb.')}))}
+   list:j=>((j&&j.results)||[]).map(r=>({n:r.trackName,a:r.artistName,al:r.collectionName,img:(r.artworkUrl100||'').replace(/\/\d+x\d+bb\./,'/300x300bb.'),dur:r.trackTimeMillis/1000}))}
 ];
 const NQ=SRC.map(()=>({q:[],busy:false,fail:0,off:false})),nqSet=new Set();let nSeq=0;
 function wantName(q,n,a){if(isSample||covers[q]===0||nqSet.has(q))return;nqSet.add(q);toSrc(0,[q,n,a])}
-function toSrc(i,job){while(i<SRC.length&&NQ[i].off)i++;if(i>=SRC.length){if(job[3]){covers[job[0]]=0;saveCovers()}nqSet.delete(job[0]);return}NQ[i].q.push(job);npump(i)}
+function wantLen(k,n,a){const q='L:'+k;if(isSample||lens[k]===0||nqSet.has(q))return;nqSet.add(q);toSrc(0,[q,n,a,false,'len'])}
+function toSrc(i,job){while(i<SRC.length&&NQ[i].off)i++;if(i>=SRC.length){if(job[3]){if(job[4]==='len')lens[tkey(job[1],job[2])]=0;else covers[job[0]]=0;saveCovers()}nqSet.delete(job[0]);return}NQ[i].q.push(job);npump(i)}
 const simp=t=>String(t||'').toLowerCase().normalize('NFKC').replace(/\(.*?\)|\[.*?\]| - .*$|feat\..*$/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
 function pickHit(res,n,a){
   const N=simp(n),A=simp(a),am=r=>{const x=simp(r.a);return x&&A&&(x.includes(A)||A.includes(x))},tn=r=>simp(r.n);
@@ -349,7 +350,8 @@ function npump(i){
     if(ok)Q.fail=0;else if(++Q.fail>=3){Q.off=true;const rest=Q.q;Q.q=[];rest.forEach(x=>toSrc(i+1,x))}
     setTimeout(()=>{Q.busy=false;npump(i)},wait)};
   window[cb]=j=>{let h=null;try{h=pickHit(S.list(j),n,a)}catch(e){}
-    if(h&&/^https:\/\//.test(h.img||'')){covers[q]=h.img;if(h.al)albs[tkey(n,a)]=String(h.al).replace(/ - (Single|EP)$/,'');nqSet.delete(q);showCover(q,h.img);saveCovers()}
+    if(h&&job[4]==='len'&&h.dur>0){gotLen(tkey(n,a),h.dur);nqSet.delete(q);saveCovers()}
+    else if(h&&job[4]!=='len'&&/^https:\/\//.test(h.img||'')){covers[q]=h.img;if(h.al)albs[tkey(n,a)]=String(h.al).replace(/ - (Single|EP)$/,'');if(h.dur>0)gotLen(tkey(n,a),h.dur);nqSet.delete(q);showCover(q,h.img);saveCovers()}
     else{job[3]=true;toSrc(i+1,job)}
     end(true,S.gap)};
   const to=setTimeout(()=>{Q.q.push(job);end(false,20000)},10000);
@@ -482,7 +484,11 @@ function buildLen(){
   lenIdx=new Map();
   for(const [k,m] of by){let best=0,bc=0,mx=0;for(const [s,c] of m){if(c>bc||(c===bc&&s>best)){best=s;bc=c}if(s<=900&&s>mx)mx=s}lenIdx.set(k,bc>=2?{s:best}:{s:mx||best,a:1})}
 }
-function lenTxt(k){const L=lenIdx.get(k);if(!L)return '';const t=`${Math.floor(L.s/60)}:${pad(L.s%60)}`;return L.a?'≈'+t:t}
+// when the guess is unsure (no repeated full play), ask Deezer / iTunes for the real length by name.
+const LK='lc-lens';let lens={};try{lens=JSON.parse(localStorage.getItem(LK)||'{}')}catch(e){}
+const mmss=s=>`${Math.floor(s/60)}:${pad(s%60)}`;
+function lenTxt(k,n,a){if(lens[k])return mmss(lens[k]);const L=lenIdx.get(k);if(!L)return '';if(L.a&&n&&lens[k]!==0)wantLen(k,n,a);return mmss(L.s)}
+function gotLen(k,sec){if(!(sec>0))return;lens[k]=Math.round(sec);for(const e of document.querySelectorAll(`[data-len="${CSS.escape(k)}"]`))e.textContent=mmss(lens[k])}
 const hm=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?(r?`${h}시간 ${r}분`:`${h}시간`):`${r}분`};
 function topOf(l,n){const m=new Map();for(const p of l){const k=tkey(p.n,p.a);const o=m.get(k)||{n:p.n,a:p.a,p,k,c:0,ms:0};o.c++;o.ms+=p.ms;m.set(k,o)}return [...m.values()].sort((a,b)=>b.c-a.c||b.ms-a.ms).slice(0,n??m.size)}
 const uniq=l=>new Set(l.map(p=>tkey(p.n,p.a))).size;
@@ -530,7 +536,7 @@ function renderDay(){
   let h=`<div class="hd"><img src="${esc(coverOf(top[0].p))}" data-u="${esc(ckey(top[0].p))}" alt=""><div><small>${d.getFullYear()}년의 하루</small><h3>${title}</h3><p class="sum">${l.length}번 재생 · ${uniq(l)}곡 · ${hm(mins(l))}</p></div></div>`;
   h+=`<div class="disc">${ring(ds)}<div><strong>새 곡 ${ds.f}곡 / ${ds.n}곡</strong>${ds.warm?'기록 첫 2주라 대부분 처음 듣는 곡으로 잡혀요.':ds.r>=50?'새로운 곡을 찾아 들은 날이에요.':ds.r>=20?'익숙한 곡 사이로 새 곡도 들었어요.':'주로 듣던 곡을 들은 날이에요.'}</div></div>`;
   h+=`<h4 class="lg">이날 많이 들은 곡<small><i class="nw"></i>처음 들은 곡</small></h4><ol class="top">${top.map(t=>`<li data-s="${esc(t.k)}" class="${q&&(t.n.toLowerCase().includes(q)||t.a.toLowerCase().includes(q))?'hit':''}"><b>${ds.fresh.has(t.k)?'<i class="nw" title="처음 들은 곡"></i>':''}${esc(t.n)}</b><span>${t.c}번</span><i class="tb" style="width:${t.c/mx*100}%"></i></li>`).join('')}</ol>`;
-  h+=`<h4>들은 순서</h4><div class="thd"><span>시작 시각</span><span></span><span>곡</span><span>곡 길이</span></div><ol class="tl">${l.map(p=>{const t=new Date(p.t),k=tkey(p.n,p.a);return `<li class="${match(p)?'hit':''}" data-s="${esc(k)}"><time>${pad(t.getHours())}:${pad(t.getMinutes())}</time><img src="${esc(coverOf(p))}" data-u="${esc(ckey(p))}" alt="" loading="lazy"><span><span class="nm">${ds.fresh.has(k)?'<i class="nw" title="처음 들은 곡"></i>':''}${esc(p.n)}</span><span class="ar">${esc(p.a)}</span></span><span class="du" title="곡 길이">${lenTxt(k)}</span></li>`}).join('')}</ol>`;
+  h+=`<h4>들은 순서</h4><div class="thd"><span>시작 시각</span><span></span><span>곡</span><span>곡 길이</span></div><ol class="tl">${l.map(p=>{const t=new Date(p.t),k=tkey(p.n,p.a);return `<li class="${match(p)?'hit':''}" data-s="${esc(k)}"><time>${pad(t.getHours())}:${pad(t.getMinutes())}</time><img src="${esc(coverOf(p))}" data-u="${esc(ckey(p))}" alt="" loading="lazy"><span><span class="nm">${ds.fresh.has(k)?'<i class="nw" title="처음 들은 곡"></i>':''}${esc(p.n)}</span><span class="ar">${esc(p.a)}</span></span><span class="du" title="곡 길이" data-len="${esc(k)}">${lenTxt(k,p.n,p.a)}</span></li>`}).join('')}</ol>`;
   el.innerHTML=h;
 }
 // bar chart with a y axis (play counts): 0, middle and top ticks with grid lines
@@ -545,7 +551,7 @@ function songHTML(key){
   const p=l[0],I=libIdx.get(key),inf=info(p),u=link(inf.u);
   const days=[...new Set(l.map(x=>dkey(new Date(x.t))))],tot=l.reduce((s,x)=>s+x.ms,0);
   let h=`<button class="x" id="popX" aria-label="닫기">×</button><div class="hd"><img src="${esc(coverOf(p))}" data-u="${esc(ckey(p))}" alt=""><div><h3>${esc(p.n)}</h3><p class="sum">${esc(p.a)}</p><p class="sum alb">${inf.al?esc(inf.al):'<span class="na">앨범 정보 없음</span>'}</p></div></div>`;
-  h+=`<div class="stats"><div><b>${l.length}번</b>재생</div><div><b>${hm(tot/60000)}</b>들은 시간</div><div><b>${days.length}일</b>들은 날</div><div><button data-go="${days[0]}">${fmtDay(days[0])}</button>처음 들은 날</div><div><button data-go="${days[days.length-1]}">${fmtDay(days[days.length-1])}</button>마지막으로 들은 날</div><div><b>${lenTxt(key)}</b>곡 길이</div></div>`;
+  h+=`<div class="stats"><div><b>${l.length}번</b>재생</div><div><b>${hm(tot/60000)}</b>들은 시간</div><div><b>${days.length}일</b>들은 날</div><div><button data-go="${days[0]}">${fmtDay(days[0])}</button>처음 들은 날</div><div><button data-go="${days[days.length-1]}">${fmtDay(days[days.length-1])}</button>마지막으로 들은 날</div><div><b data-len="${esc(key)}">${lenTxt(key,p.n,p.a)}</b>곡 길이</div></div>`;
   // frequency over the whole record: weekly bars (monthly when the record is long)
   const ks=[...byDay.keys()],s0=fromKey(ks[0]),s1=fromKey(ks[ks.length-1]);
   const weeks=Math.ceil((s1-s0)/(7*864e5))+1,monthly=weeks>40;
@@ -724,7 +730,7 @@ async function exportImage(){
     });}
     const url=cv.toDataURL('image/png');expBlob=await new Promise(ok=>cv.toBlob(ok,'image/png'));
     $('#exp').classList.toggle('wall',phone);
-    $('#expImg').src=url;const a=$('#expDl');a.href=url;a.download=phone?`청취달력-배경화면-${y}-${pad(m+1)}.png`:`청취달력-${y}-${pad(m+1)}.png`;
+    $('#expImg').src=url;const a=$('#expDl');a.href=url;a.download=phone?`listening-calendar-wallpaper-${y}-${pad(m+1)}.png`:`listening-calendar-${y}-${pad(m+1)}.png`;
     a.textContent=phone&&canShareImg()?'사진에 저장':'PNG로 저장';$('#exp').hidden=false;
   }catch(e){$('#status').textContent='이미지를 만들지 못했어요. 다시 시도해 주세요.'}
   finally{btn.disabled=false;btn.textContent=old}
